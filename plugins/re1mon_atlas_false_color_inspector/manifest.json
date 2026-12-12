@@ -11,7 +11,7 @@
     "jpg,png,jpeg,webp": {
       "inspector": {
         "path": "index.html",
-        "height": 144,
+        "height": 140,
         "multiSelect": false
       }
     }

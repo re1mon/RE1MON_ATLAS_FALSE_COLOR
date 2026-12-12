@@ -6,7 +6,7 @@
   <title>False Color</title>
   <style>
     * { box-sizing: border-box; }
-    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
+    html, body { margin: 0; width: 100%; height: auto; min-height: 0; overflow: hidden; background: transparent; }
     .viewer { width: 100%; overflow: hidden; background: transparent; padding-bottom: 2px; }
     #falseCanvas { display: block; width: 100%; height: auto; }
     .legend { margin-top: 0; padding: 0 1px; color: #a7a7a7; font: 9px/11px Arial, sans-serif; }
@@ -28,7 +28,7 @@
     function colorAt(value) { const v=Math.max(0,Math.min(100,value)); for(let i=1;i<stops.length;i++){if(v<=stops[i][0]){const a=stops[i-1],b=stops[i],t=(v-a[0])/(b[0]-a[0]);return a[1].map((x,j)=>Math.round(x+(b[1][j]-x)*t));}} return stops[stops.length-1][1]; }
     function render() {
       const naturalW=source.naturalWidth||640, naturalH=source.naturalHeight||360;
-      const scale=Math.min(1,256/naturalW,256/naturalH), w=Math.max(1,Math.round(naturalW*scale)), h=Math.max(1,Math.round(naturalH*scale));
+      const scale=Math.min(1,128/naturalW,128/naturalH), w=Math.max(1,Math.round(naturalW*scale)), h=Math.max(1,Math.round(naturalH*scale));
       canvas.width=w; canvas.height=h;
       const temp=document.createElement('canvas'); temp.width=w; temp.height=h; const tctx=temp.getContext('2d',{willReadFrequently:true}); tctx.drawImage(source,0,0,w,h);
       const input=tctx.getImageData(0,0,w,h), output=ctx.createImageData(w,h);
@@ -38,6 +38,17 @@
     let selectedKey = null;
     let loadRequest = 0;
     let loading = false;
+    let activeObjectURL = '';
+    async function setSourceFromFile(path, mime, request) {
+      const fs=require('fs');
+      const buffer=await fs.promises.readFile(path);
+      if(request !== loadRequest)return;
+      const nextURL=URL.createObjectURL(new Blob([buffer],{type:mime}));
+      const previousURL=activeObjectURL;
+      activeObjectURL=nextURL;
+      source.src=nextURL;
+      if(previousURL)setTimeout(()=>URL.revokeObjectURL(previousURL),1000);
+    }
     async function loadSelected() {
       if(!window.eagle||!eagle.item)return;
       if(loading)return;
@@ -50,12 +61,10 @@
         const key = item.id || item.filePath || item.fileURL || item.thumbnailURL || item.name || JSON.stringify(item);
         if(key === selectedKey)return;
         selectedKey = key;
-        const fs=require('fs');
         const ext=(item.ext||'png').toLowerCase().replace(/^\./,'');
         const mime={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp'}[ext]||'image/png';
-        let data='';
-        if(item.filePath){try{data='data:'+mime+';base64,'+fs.readFileSync(item.filePath).toString('base64');}catch(fileError){console.warn('RE1MON ATLAS could not read the selected file path',fileError);}}
-        source.src=data||item.fileURL||item.thumbnailURL||'';
+        if(item.filePath){try{await setSourceFromFile(item.filePath,mime,request);return;}catch(fileError){console.warn('RE1MON ATLAS could not read the selected file path',fileError);}}
+        if(request === loadRequest)source.src=item.fileURL||item.thumbnailURL||'';
       } catch(error) {
         console.warn('RE1MON ATLAS False Color could not refresh the selected item', error);
       } finally {
@@ -67,11 +76,11 @@
       try{
         const path=new URLSearchParams(location.search).get('path');
         if(!path)return false;
-        const fs=require('fs');
         const ext=(path.split('.').pop()||'png').toLowerCase();
         const mime={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',bmp:'image/bmp',tif:'image/tiff',tiff:'image/tiff'}[ext]||'image/png';
-        source.src='data:'+mime+';base64,'+fs.readFileSync(path).toString('base64');
         selectedKey=path;
+        const request=++loadRequest;
+        setSourceFromFile(path,mime,request).catch(error=>console.warn('RE1MON ATLAS False Color could not read inspector path',error));
         return true;
       }catch(error){console.warn('RE1MON ATLAS False Color could not read inspector path',error);return false;}
     }

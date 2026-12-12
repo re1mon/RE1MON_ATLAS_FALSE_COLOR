@@ -18,6 +18,8 @@
     * { box-sizing: border-box; }
     body {
       margin: 0;
+      height: 100vh;
+      overflow: hidden;
       min-width: 1080px;
       color: var(--text);
       background: #000;
@@ -33,7 +35,7 @@
       cursor: pointer;
     }
     button:hover { color: #fff; }
-    .app { display: block; min-height: 0; }
+    .app { display: flex; flex-direction: column; height: 100vh; min-height: 0; overflow: hidden; }
     header {
       display: flex; align-items: center; justify-content: space-between;
       padding: 0 28px; border-bottom: 1px solid var(--line);
@@ -44,10 +46,10 @@
     .mark:after { content: ""; position: absolute; left: 6px; right: 6px; top: 13px; border-top: 2px solid var(--warm); }
     h1 { font-size: 15px; letter-spacing: .13em; margin: 0; font-weight: 650; }
     .eyebrow { color: var(--muted); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; }
-    main { display: grid; grid-template-columns: 1fr; gap: 18px; padding: 18px 22px 0; }
-    .workspace, .side { min-width: 0; }
+    main { flex: 1; min-height: 0; overflow: hidden; display: grid; grid-template-columns: 1fr; gap: 18px; padding: 18px 22px 28px; }
+    .workspace, .side { min-width: 0; min-height: 0; }
     .panel { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
-    .viewer-panel { padding: 0; }
+    .viewer-panel { padding: 0; min-height: 0; }
     .viewer-head { position: relative; display: flex; justify-content: center; align-items: center; margin: 0 2px 12px; }
     .viewer-head strong { font-size: 13px; font-weight: 400; text-transform: uppercase; letter-spacing: .08em; }
     .viewer-head span { color: var(--muted); font-size: 12px; }
@@ -100,7 +102,7 @@
     .ratio-row { display: flex; justify-content: space-between; gap: 8px; padding: 7px 0; border-top: 1px solid #263746; font-size: 12px; }
     .ratio-row span { color: var(--muted); } .ratio-row strong { color: var(--warm); }
     .file-input { display: none; }
-    footer { display:flex; justify-content:center; gap:14px; padding: 4px 28px 10px; color: var(--muted); font-size: 11px; letter-spacing: .04em; text-align: center; }
+    footer { flex-shrink: 0; position: relative; z-index: 2; background: #000; display:flex; justify-content:center; gap:14px; padding: 4px 28px 3px; color: var(--muted); font-size: 11px; letter-spacing: .04em; text-align: center; }
     footer a { color: var(--muted); text-decoration: none; } footer a:hover { color: var(--accent); }
     @media (max-width: 1150px) { body { min-width: 0; } main { grid-template-columns: 1fr; } }
   </style>
@@ -150,11 +152,58 @@
       if (!image.complete || !image.naturalWidth) return;
       const scale=1; const w=image.naturalWidth, h=image.naturalHeight;
       [original,falseCanvas].forEach(c=>{c.width=w;c.height=h}); viewer.style.setProperty('--image-aspect',`${w} / ${h}`);
+      fitViewer();
       ctx.drawImage(image,0,0,w,h); imageData=ctx.getImageData(0,0,w,h); const out=fctx.createImageData(w,h); notanData=fctx.createImageData(w,h); const notanThreshold=calculateNotanThreshold(imageData.data,w,h)/255*100;
       const floor=3, ceiling=100, intensity=1;
       for(let i=0;i<imageData.data.length;i+=4){ const r=imageData.data[i],g=imageData.data[i+1],b=imageData.data[i+2]; const y=(.2126*r+.7152*g+.0722*b)/255*100;
         writeFalseColor((y-floor)/(ceiling-floor)*100,out.data,i); out.data[i]=r*(1-intensity)+out.data[i]*intensity; out.data[i+1]=g*(1-intensity)+out.data[i+1]*intensity; out.data[i+2]=b*(1-intensity)+out.data[i+2]*intensity; out.data[i+3]=255; const v=y>=notanThreshold?255:0; notanData.data[i]=v;notanData.data[i+1]=v;notanData.data[i+2]=v;notanData.data[i+3]=255; }
       waveformCache={}; falseColorData=out; fctx.putImageData(out,0,0); drawWaveform(); updateSplit();
+    }
+    function fitViewer(){
+      if(!image.naturalWidth||!image.naturalHeight)return;
+      const aspect=image.naturalWidth/image.naturalHeight;
+      const maxWidth=viewer.parentElement.clientWidth||window.innerWidth;
+      const top=viewer.getBoundingClientRect().top;
+      const mainBox=document.querySelector('main').getBoundingClientRect();
+      const lowerUI=[document.querySelector('.spectrum-wrap'),document.querySelector('.readout'),document.querySelector('.waveform-wrap')].reduce((total,element)=>total+(element?element.getBoundingClientRect().height:0),0);
+      const maxHeight=Math.max(120,mainBox.bottom-top-lowerUI-18);
+      let width=maxWidth, height=width/aspect;
+      if(height>maxHeight){height=maxHeight;width=height*aspect;}
+      viewer.style.width=Math.max(1,Math.floor(width))+'px';
+      viewer.style.height=Math.max(1,Math.floor(height))+'px';
+      viewer.style.aspectRatio='auto';
+      viewer.style.marginLeft='auto';
+      viewer.style.marginRight='auto';
+    }
+    async function resizePopupForImage(){
+      if(!image.naturalWidth||!image.naturalHeight||!window.eagle||!eagle.window||!eagle.window.getSize||!eagle.window.setSize)return;
+      try{
+        const size=await eagle.window.getSize();
+        const outerWidth=size[0], outerHeight=size[1];
+        const chrome=Math.max(0,outerHeight-window.innerHeight);
+        const availableWidth=viewer.parentElement.clientWidth||window.innerWidth;
+        const aspect=image.naturalWidth/image.naturalHeight;
+        const lowerUI=[document.querySelector('.spectrum-wrap'),document.querySelector('.readout'),document.querySelector('.waveform-wrap'),document.querySelector('footer')].reduce((total,element)=>total+(element?element.getBoundingClientRect().height:0),0);
+        const main=document.querySelector('main'), mainStyle=getComputedStyle(main);
+        const mainPaddingBottom=parseFloat(mainStyle.paddingBottom)||0;
+        const topReserve=viewer.getBoundingClientRect().top;
+        const screenLimit=Math.max(520,(window.screen&&window.screen.availHeight?window.screen.availHeight:outerHeight)-48);
+        const maxViewerHeight=Math.max(180,screenLimit-chrome-topReserve-lowerUI-mainPaddingBottom-12);
+        const viewerHeight=Math.min(availableWidth/aspect,maxViewerHeight);
+        const targetHeight=Math.min(screenLimit,Math.max(520,Math.ceil(chrome+topReserve+viewerHeight+lowerUI+mainPaddingBottom+52)));
+        const correctOverflow=()=>setTimeout(async()=>{
+          const overflow=Math.ceil(main.scrollHeight-main.clientHeight);
+          if(overflow<=1)return;
+          const current=await eagle.window.getSize();
+          const corrected=Math.min(screenLimit,current[1]+overflow+12);
+          if(corrected>current[1])await eagle.window.setSize(current[0],corrected);
+        },80);
+        if(Math.abs(targetHeight-outerHeight)>24){
+          await eagle.window.setSize(outerWidth,targetHeight);
+          requestAnimationFrame(fitViewer);
+        }
+        correctOverflow();
+      }catch(error){console.warn('RE1MON ATLAS could not resize the Popup window',error)}
     }
     function updateSplit(){ const p=split; divider.style.left=p+'%'; handle.style.left=p+'%'; falseCanvas.style.clipPath=notanOn?'none':(swapped?`inset(0 ${100-p}% 0 0)`:`inset(0 0 0 ${p}%)`); falseCanvas.style.display=(falseColorOn||notanOn)?'block':'none'; if(notanOn&&notanData)fctx.putImageData(notanData,0,0); else if(falseColorData)fctx.putImageData(falseColorData,0,0); divider.style.display=(falseColorOn&&!notanOn)?'block':'none'; handle.style.display=(falseColorOn&&!notanOn)?'grid':'none'; document.querySelector('.label.left').textContent=notanOn?'Notan':(swapped?'False color':'Original'); document.querySelector('.label.right').textContent=swapped?'Original':'False color'; document.querySelector('.label.right').style.display=(falseColorOn&&!notanOn)?'block':'none'; document.getElementById('toggleFalseBtn').textContent=`False color: ${falseColorOn?'ON':'OFF'}`; document.getElementById('notanBtn').classList.toggle('active',notanOn); }
     let waveformMode='luma'; let waveformCache={};
@@ -187,7 +236,7 @@
     let selectedEagleKey='';
     async function loadSelectedEagleItem(){ if(!window.eagle||!eagle.item)return; try{const selected=await eagle.item.getSelected(); if(!selected||!selected.length)return; const item=selected[0]; const key=item.id||item.filePath||item.fileURL||item.name||JSON.stringify(item); if(key===selectedEagleKey)return; selectedEagleKey=key; const fs=require('fs');const ext=(item.ext||'png').toLowerCase().replace(/^\./,'');const mime={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/png',gif:'image/gif',bmp:'image/bmp',tif:'image/tiff',tiff:'image/tiff'}[ext]||'application/octet-stream';let data='';if(item.filePath){try{data='data:'+mime+';base64,'+fs.readFileSync(item.filePath).toString('base64');}catch(fileError){console.warn('RE1MON ATLAS could not read the selected file path',fileError);}}data=data||item.fileURL||item.thumbnailURL||'';if(data)window.loadAnalysisImage(data,item.name||'Selected Eagle image');}catch(error){console.warn('RE1MON ATLAS could not buffer the selected Eagle item',error);}}
     if(window.eagle&&eagle.onPluginCreate){eagle.onPluginCreate(loadSelectedEagleItem);eagle.onPluginRun(()=>{selectedEagleKey='';loadSelectedEagleItem();});loadSelectedEagleItem();setInterval(loadSelectedEagleItem,1500);}
-    image.onload=()=>{document.getElementById('imageName').textContent='FALSE COLOR VISUALIZER';render()}; image.src='assets/default.png'; updateSplit();
+    window.addEventListener('resize',fitViewer); image.onload=()=>{document.getElementById('imageName').textContent='FALSE COLOR VISUALIZER';render();resizePopupForImage()}; image.src='assets/default.png'; updateSplit();
   </script>
 </body>
 </html>

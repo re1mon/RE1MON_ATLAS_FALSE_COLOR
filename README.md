@@ -8,6 +8,11 @@ Standalone Eagle cinematography analysis project.
 - `plugins\re1mon_atlas_false_color_inspector` — **RE1MON ATLAS False Color Inspector**.
 - `plugins\re1mon_atlas_waveform_inspector` — **RE1MON ATLAS Waveform Inspector**.
 
+## Documentation
+
+- [User Guide](docs/USER_GUIDE.md)
+- [Marketplace Description](docs/MARKETPLACE_DESCRIPTION.md)
+
 The project reads selected Eagle images for analysis and does not modify the Eagle library.
 
 Each Eagle package includes the shared `logo.png` icon used in Eagle's plugin list and the popup entry under `Right-click > Plugin`.
