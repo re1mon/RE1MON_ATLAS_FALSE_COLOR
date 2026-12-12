@@ -1,0 +1,22 @@
+{
+  "id": "RE1MONATLASFC01",
+  "version": "1.0.0",
+  "platform": "win",
+  "arch": "x64",
+  "name": "RE1MON ATLAS False Color Popup",
+  "logo": "/logo.png",
+  "keywords": ["cinematography", "false color", "waveform", "exposure", "visual reference"],
+  "devTools": false,
+  "main": {
+    "url": "index.html",
+    "width": 1200,
+    "height": 900,
+    "minWidth": 900,
+    "minHeight": 650,
+    "resizable": true,
+    "frame": true,
+    "backgroundColor": "#0c1118",
+    "multiple": false,
+    "runAfterInstall": false
+  }
+}

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Waveform</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #000; }
+    .waveform { width: 100%; height: 82px; background: #0a0a0a; }
+    #waveCanvas { display: block; width: 100%; height: 100%; }
+  </style>
+</head>
+<body>
+  <div class="waveform"><canvas id="waveCanvas"></canvas></div>
+  <script>
+    const waveCanvas = document.getElementById('waveCanvas');
+    const waveCtx = waveCanvas.getContext('2d');
+    const source = new Image();
+    let inputData = null;
+    function drawWaveform() {
+      if(!inputData)return;
+      const w=waveCanvas.clientWidth||640,h=waveCanvas.clientHeight||82; waveCanvas.width=w; waveCanvas.height=h; waveCtx.setTransform(1,0,0,1,0,0);
+      const plot=waveCtx.createImageData(w,h),pd=plot.data; for(let i=0;i<pd.length;i+=4){pd[i]=10;pd[i+1]=10;pd[i+2]=10;pd[i+3]=255;}
+      const iw=inputData.width,ih=inputData.height,d=inputData.data,rowStep=Math.max(1,ih/256),intensity=.22;
+      const addPixel=(x,y)=>{if(x<0||x>=w||y<0||y>=h)return;const i=(y*w+x)*4;pd[i]=Math.min(255,pd[i]+220*intensity);pd[i+1]=Math.min(255,pd[i+1]+220*intensity);pd[i+2]=Math.min(255,pd[i+2]+220*intensity);};
+      for(let x=0;x<w;x++){const sx=Math.min(iw-1,Math.floor(x/w*iw));for(let sy=0;sy<ih;sy+=rowStep){const y=Math.min(ih-1,Math.floor(sy)),i=(y*iw+sx)*4,value=(.2126*d[i]+.7152*d[i+1]+.0722*d[i+2])/255,py=Math.round((1-value)*(h-1));addPixel(x,py);}}
+      waveCtx.putImageData(plot,0,0); waveCtx.strokeStyle='#282828'; waveCtx.lineWidth=1;
+      for(let i=1;i<4;i++){const y=Math.round(h*i/4)+.5;waveCtx.beginPath();waveCtx.moveTo(0,y);waveCtx.lineTo(w,y);waveCtx.stroke();}
+    }
+    let selectedKey = null;
+    let loadRequest = 0;
+    let loading = false;
+    async function loadSelected() {
+      if(!window.eagle||!eagle.item)return;
+      if(loading)return;
+      loading = true;
+      const request = ++loadRequest;
+      try {
+        const items = await eagle.item.getSelected();
+        if(request !== loadRequest || !items || !items.length)return;
+        const item = items[0];
+        const key = item.id || item.filePath || item.fileURL || item.thumbnailURL || item.name || JSON.stringify(item);
+        if(key === selectedKey)return;
+        selectedKey = key;
+        const fs=require('fs');
+        const ext=(item.ext||'png').toLowerCase().replace(/^\./,'');
+        const mime={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp'}[ext]||'image/png';
+        let data='';
+        if(item.filePath){try{data='data:'+mime+';base64,'+fs.readFileSync(item.filePath).toString('base64');}catch(fileError){console.warn('RE1MON ATLAS could not read the selected file path',fileError);}}
+        source.src=data||item.fileURL||item.thumbnailURL||'';
+      } catch(error) {
+        console.warn('RE1MON ATLAS Waveform could not refresh the selected item', error);
+      } finally {
+        loading = false;
+      }
+    }
+    source.onload=()=>{const naturalW=source.naturalWidth||640,naturalH=source.naturalHeight||360;const scale=Math.min(1,256/naturalW,256/naturalH),w=Math.max(1,Math.round(naturalW*scale)),h=Math.max(1,Math.round(naturalH*scale));const temp=document.createElement('canvas');temp.width=w;temp.height=h;const tctx=temp.getContext('2d',{willReadFrequently:true});tctx.drawImage(source,0,0,w,h);inputData=tctx.getImageData(0,0,w,h);drawWaveform();};
+    function loadInspectorPath(){
+      try{
+        const path=new URLSearchParams(location.search).get('path');
+        if(!path)return false;
+        const fs=require('fs');
+        const ext=(path.split('.').pop()||'png').toLowerCase();
+        const mime={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/png',gif:'image/gif',bmp:'image/bmp',tif:'image/tiff',tiff:'image/tiff'}[ext]||'image/png';
+        source.src='data:'+mime+';base64,'+fs.readFileSync(path).toString('base64');
+        selectedKey=path;
+        return true;
+      }catch(error){console.warn('RE1MON ATLAS Waveform could not read inspector path',error);return false;}
+    }
+    const hasInspectorPath=loadInspectorPath();
+    if(window.eagle&&eagle.onPluginCreate&&!hasInspectorPath){eagle.onPluginCreate(loadSelected);loadSelected();setInterval(loadSelected,1200);}
+  </script>
+</body>
+</html>

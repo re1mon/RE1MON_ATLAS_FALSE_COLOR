@@ -1,0 +1,19 @@
+{
+  "id": "RE1MONATLASWAVEFORM01",
+  "version": "1.0.0",
+  "platform": "win",
+  "arch": "x64",
+  "name": "RE1MON ATLAS Waveform Inspector",
+  "logo": "/logo.png",
+  "keywords": ["cinematography", "waveform", "exposure"],
+  "devTools": false,
+  "preview": {
+    "jpg,png,jpeg,webp": {
+      "inspector": {
+        "path": "index.html",
+        "height": 88,
+        "multiSelect": false
+      }
+    }
+  }
+}

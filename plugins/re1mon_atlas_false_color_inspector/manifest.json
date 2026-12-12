@@ -1,0 +1,19 @@
+{
+  "id": "RE1MONATLASFALSECOLOR01",
+  "version": "1.0.0",
+  "platform": "win",
+  "arch": "x64",
+  "name": "RE1MON ATLAS False Color Inspector",
+  "logo": "/logo.png",
+  "keywords": ["cinematography", "false color", "exposure"],
+  "devTools": false,
+  "preview": {
+    "jpg,png,jpeg,webp": {
+      "inspector": {
+        "path": "index.html",
+        "height": 144,
+        "multiSelect": false
+      }
+    }
+  }
+}
