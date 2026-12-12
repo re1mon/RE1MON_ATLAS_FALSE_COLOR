@@ -2,6 +2,8 @@
 
 Standalone Eagle cinematography analysis project.
 
+![RE1MON ATLAS False Color](docs/social/RE1MON_ATLAS_FALSE_COLOR_SOCIALS.gif)
+
 ## Components
 
 - `plugins\re1mon_atlas_false_color_popup` — **RE1MON ATLAS False Color Popup**.
